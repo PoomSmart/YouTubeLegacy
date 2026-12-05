@@ -100,10 +100,12 @@ static NSData *ytl_elementDataForController(ELMNodeController *controller) {
 }
 
 static BOOL ytl_isCommentOverflow(ELMNodeController *controller) {
-    if (![controller.owningComponent.templateURI hasPrefix:@"overflow_button.eml"])
+    ELMComponent *component = controller.owningComponent;
+    if (![component respondsToSelector:@selector(templateURI)] || ![component.templateURI hasPrefix:@"overflow_button.eml"])
         return NO;
     for (id parent = controller.parent; [parent isKindOfClass:%c(ELMNodeController)]; parent = ((ELMNodeController *)parent).parent) {
-        if ([((ELMNodeController *)parent).owningComponent.templateURI hasPrefix:@"comment.eml"])
+        ELMComponent *parentComponent = ((ELMNodeController *)parent).owningComponent;
+        if ([parentComponent respondsToSelector:@selector(templateURI)] && [parentComponent.templateURI hasPrefix:@"comment.eml"])
             return YES;
     }
     return NO;
