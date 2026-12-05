@@ -604,7 +604,7 @@ static int YTLSequenceForStartMs(TRSabrMedia *stream, int64_t startMs) {
     NSURL *requestURL = [NSURL URLWithString:[NSString stringWithFormat:@"%@&rn=%d", self.decipheredStreamURL, _requestNumber]];
     NSData *body = [self buildRequestBody:playheadMs];
     HBLogDebug(@"sabr hls post rn=%d pot=%d body=%lu ms=%d playhead=%d ctx=%lu", _requestNumber, self.poToken.length > 0, (unsigned long)body.length, currentStreamTimeMS, playheadMs, (unsigned long)_sabrContexts.count);
-    int requestNumber = _requestNumber++;
+    __unused int requestNumber = _requestNumber++;
     NSMutableDictionary *headers = [NSMutableDictionary dictionary];
     NSMutableDictionary *datas = [NSMutableDictionary dictionary];
     NSMutableArray *partTypes = [NSMutableArray array];

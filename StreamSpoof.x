@@ -212,7 +212,7 @@ static NSDictionary *YTLFetchPlayerJSON(NSString *videoId, YTLStreamClient *clie
     dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
     __block NSData *data = nil;
     __block NSError *taskError = nil;
-    __block NSInteger statusCode = 0;
+    __block __unused NSInteger statusCode = 0;
     NSURLSession *session = YTLEphemeralSession();
     [[session dataTaskWithRequest:request completionHandler:^(NSData *taskData, NSURLResponse *response, NSError *err) {
         data = [taskData copy];

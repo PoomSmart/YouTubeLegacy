@@ -62,8 +62,7 @@ static YTLHLSDataResponse *YTLPlaylistResponse(NSData *data) {
 {
 	TRSabrStream *stream = ((TRSabrHTTPServer*)self->server).stream;
 	NSString *cmpPath = [path componentsSeparatedByString:@"?"][0];
-	NSString *range = [request headerField:@"Range"];
-	HBLogDebug(@"sabr hls http %@ %@ range=%@", method, cmpPath, range.length ? range : @"-");
+	HBLogDebug(@"sabr hls http %@ %@ range=%@", method, cmpPath, [request headerField:@"Range"] ?: @"-");
 
 	if ([cmpPath isEqualToString:@"/master.m3u8"])
 	{
