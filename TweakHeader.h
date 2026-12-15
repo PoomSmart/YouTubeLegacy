@@ -1,5 +1,12 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <YouTubeHeader/YTIcon.h>
+
+@class YTIFormattedString;
+@class YTIIcon;
+
+YTIIcon *ytlIcon(YTIcon type);
+YTIFormattedString *ytlFormatted(NSString *text);
 
 #define DidApplyDefaultSettingsKey @"YTL_DidApplyDefaultSettings"
 #define DidApplyDefaultSettings2Key @"YTL_DidApplyDefaultSettings2"

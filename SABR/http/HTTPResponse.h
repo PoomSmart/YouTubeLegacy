@@ -78,19 +78,6 @@
 
 @end
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-#pragma mark -
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-@interface TRHTTPRedirectResponse : NSObject <TRHTTPResponse>
-{
-	NSString *redirectPath;
-}
-
-- (id)initWithPath:(NSString *)redirectPath;
-
-@end
-
 // Important notice to those implementing custom asynchronous and/or chunked responses:
 // 
 // HTTPConnection supports asynchronous responses.  All you have to do in your custom response class is
@@ -98,8 +85,7 @@
 // You don't have to wait until you have all of the response ready to invoke this method.  For example, if you
 // generate the response in incremental chunks, you could call responseHasAvailableData after generating
 // each chunk.  You MUST invoke the responseHasAvailableData method on the proper thread/runloop.  That is,
-// the thread/runloop that the HTTPConnection is operating in.  Please see the HTTPAsyncFileResponse class
-// for an example of how to properly do this.
+// the thread/runloop that the HTTPConnection is operating in.
 // 
 // The normal flow of events for an HTTPConnection while responding to a request is like this:
 // - Get data from response via readDataOfLength method.

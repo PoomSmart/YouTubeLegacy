@@ -8,14 +8,6 @@
 
 @implementation NSData (TRDDData)
 
-#if TARGET_OS_IPHONE
-static char encodingTable[64] = {
-'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P',
-'Q','R','S','T','U','V','W','X','Y','Z','a','b','c','d','e','f',
-'g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v',
-'w','x','y','z','0','1','2','3','4','5','6','7','8','9','+','/' };
-#endif
-
 - (NSData *)md5Digest
 {
 #if TARGET_OS_IPHONE
@@ -28,22 +20,6 @@ static char encodingTable[64] = {
 #else
 	
 	return [SSCrypto getMD5ForData:self];
-	
-#endif
-}
-
-- (NSData *)sha1Digest
-{
-#if TARGET_OS_IPHONE
-	
-	unsigned char result[CC_SHA1_DIGEST_LENGTH];
-    
-	CC_SHA1([self bytes], [self length], result);
-    return [NSData dataWithBytes:result length:CC_SHA1_DIGEST_LENGTH];
-	
-#else
-	
-	return [SSCrypto getSHA1ForData:self];
 	
 #endif
 }
@@ -67,65 +43,6 @@ static char encodingTable[64] = {
 #else
 	
 	return [self hexval];
-	
-#endif
-}
-
-- (NSString *)base64Encoded
-{
-#if TARGET_OS_IPHONE
-	
-	const unsigned char	*bytes = [self bytes];
-	NSMutableString *result = [NSMutableString stringWithCapacity:[self length]];
-	unsigned long ixtext = 0;
-	unsigned long lentext = [self length];
-	long ctremaining = 0;
-	unsigned char inbuf[3], outbuf[4];
-	unsigned short i = 0;
-	unsigned short ctcopy = 0;
-	unsigned long ix = 0;
-	
-	while( YES )
-	{
-		ctremaining = lentext - ixtext;
-		if( ctremaining <= 0 ) break;
-		
-		for( i = 0; i < 3; i++ ) {
-			ix = ixtext + i;
-			if( ix < lentext ) inbuf[i] = bytes[ix];
-			else inbuf [i] = 0;
-		}
-		
-		outbuf [0] = (inbuf [0] & 0xFC) >> 2;
-		outbuf [1] = ((inbuf [0] & 0x03) << 4) | ((inbuf [1] & 0xF0) >> 4);
-		outbuf [2] = ((inbuf [1] & 0x0F) << 2) | ((inbuf [2] & 0xC0) >> 6);
-		outbuf [3] = inbuf [2] & 0x3F;
-		ctcopy = 4;
-		
-		switch( ctremaining )
-		{
-			case 1:
-				ctcopy = 2;
-				break;
-			case 2:
-				ctcopy = 3;
-				break;
-		}
-		
-		for( i = 0; i < ctcopy; i++ )
-			[result appendFormat:@"%c", encodingTable[outbuf[i]]];
-		
-		for( i = ctcopy; i < 4; i++ )
-			[result appendString:@"="];
-		
-		ixtext += 3;
-	}
-	
-	return [NSString stringWithString:result];
-	
-#else
-	
-	return [self encodeBase64WithNewlines:NO];
 	
 #endif
 }

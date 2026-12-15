@@ -17,7 +17,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = YouTubeLegacy
 
-$(TWEAK_NAME)_FILES = Tweak.x Appearance.x Comments.x Compatibility.x Icons.x Menu.x Playback.x POTokenMinter.m SABRBody.m Shorts.x StreamSpoof.x WidgetKitExtension.x \
+$(TWEAK_NAME)_FILES = Tweak.x Appearance.x Comments.x Compatibility.x Icons.x Menu.x Playback.x POTokenMinter.m SABRBody.m Shorts.x SlimMetadata.x StreamSpoof.x WidgetKitExtension.x \
 	$(wildcard SABR/*.m) $(wildcard SABR/http/*.m)
 $(TWEAK_NAME)_CFLAGS = -fobjc-arc -ISABR -ISABR/http -Wno-deprecated-declarations
 $(TWEAK_NAME)_FRAMEWORKS = UIKit Foundation CFNetwork Security

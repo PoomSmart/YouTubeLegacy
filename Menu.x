@@ -1,11 +1,18 @@
 #import "TweakHeader.h"
 #import <HBLog.h>
+#import <YouTubeHeader/ASDisplayNode.h>
 #import <YouTubeHeader/_ASDisplayView.h>
 #import <YouTubeHeader/ELMNodeController.h>
 #import <YouTubeHeader/ELMTouchCommandPropertiesHandler.h>
+#import <YouTubeHeader/YTAccountScopedCommandResponderEvent.h>
 #import <YouTubeHeader/YTActionSheetAction.h>
 #import <YouTubeHeader/YTCommandResponderEvent.h>
 #import <YouTubeHeader/YTELMContext.h>
+#import <YouTubeHeader/YTELMDispatcher.h>
+#import <YouTubeHeader/YTElementsCellController.h>
+#import <YouTubeHeader/YTGridVideoNode.h>
+#import <YouTubeHeader/YTICommand.h>
+#import <YouTubeHeader/YTICommandExecutorCommand.h>
 #import <YouTubeHeader/YTICompactVideoRenderer.h>
 #import <YouTubeHeader/YTIElementRenderer.h>
 #import <YouTubeHeader/YTIInlinePlaybackRenderer.h>
@@ -22,6 +29,85 @@
 #import <YouTubeHeader/YTRendererForOfflineVideo.h>
 #import <YouTubeHeader/YTVideoCellController.h>
 #import <YouTubeHeader/YTVideoElementCellController.h>
+
+static id (*InjectYTResponderRoot)(void);
+
+static BOOL ytlCanSendAccountScopedCommand(void) {
+    return [%c(YTAccountScopedCommandResponderEvent) respondsToSelector:@selector(eventForActiveIdentityInGlobalScopeWithCommand:fromView:displayTitle:entry:externalClick:externallyInitialized:firstResponder:completionBlock:)];
+}
+
+static BOOL ytlIsAuxiliaryTap(id sender, NSString *identifier) {
+    if ([identifier isEqualToString:@"eml.overflow_button"]
+        || [identifier isEqualToString:@"eml.shelf_header"]
+        || [identifier isEqualToString:@"eml.cpr"])
+        return YES;
+    return [sender isKindOfClass:%c(ELMNodeController)] && [[(ELMNodeController *)sender key] hasPrefix:@"button_container"];
+}
+
+static BOOL ytlNodeIsKind(ASDisplayNode *node, Class nodeClass) {
+    for (ASDisplayNode *current = node; current; ) {
+        if ([current isKindOfClass:nodeClass])
+            return YES;
+        ASDisplayNode *parent = [current respondsToSelector:@selector(supernode)] ? current.supernode : nil;
+        if (!parent)
+            parent = current.yogaParent;
+        if (!parent || parent == current)
+            break;
+        current = parent;
+    }
+    return NO;
+}
+
+static BOOL ytlViewIsKind(UIView *view, Class nodeClass) {
+    for (UIView *current = view; current; current = current.superview) {
+        if (![current isKindOfClass:%c(_ASDisplayView)])
+            continue;
+        if ([((_ASDisplayView *)current).keepalive_node isKindOfClass:nodeClass])
+            return YES;
+    }
+    return NO;
+}
+
+static YTIElementRenderer *ytlElementEntry(id responder) {
+    id current = responder;
+    for (int depth = 0; depth < 6 && current; depth++) {
+        if ([current respondsToSelector:@selector(elementEntry)]) {
+            id entry = [current elementEntry];
+            if ([entry isKindOfClass:%c(YTIElementRenderer)])
+                return entry;
+        }
+        if (![current respondsToSelector:@selector(parentResponder)])
+            break;
+        id parent = [current parentResponder];
+        if (!parent || parent == current)
+            break;
+        current = parent;
+    }
+    return nil;
+}
+
+static YTICommand *ytlCleanWatchCommand(YTICommand *command, int depth) {
+    if (depth > 4 || ![command isKindOfClass:%c(YTICommand)])
+        return nil;
+    if ([command respondsToSelector:@selector(hasActiveOnlineOrOfflineWatchEndpoint)] && [command hasActiveOnlineOrOfflineWatchEndpoint]) {
+        NSString *videoId = command.watchEndpoint.videoId;
+        if (videoId.length)
+            return [%c(YTICommand) watchNavigationEndpointWithVideoID:videoId];
+    }
+    Class executorClass = %c(YTICommandExecutorCommand);
+    if ([executorClass respondsToSelector:@selector(commandExecutorCommand)] && [command respondsToSelector:@selector(hasExtension:)]) {
+        GPBExtensionDescriptor *descriptor = [executorClass commandExecutorCommand];
+        if (descriptor && [command hasExtension:descriptor]) {
+            YTICommandExecutorCommand *executor = [command getExtension:descriptor];
+            for (YTICommand *inner in executor.commandsArray) {
+                YTICommand *clean = ytlCleanWatchCommand(inner, depth + 1);
+                if (clean)
+                    return clean;
+            }
+        }
+    }
+    return nil;
+}
 
 #pragma mark - Add play option menu to videos
 
@@ -127,14 +213,12 @@ static YTICommand *createRelevantCommandFromOfflineVideoRenderer(id <YTRendererF
 }
 
 static YTIMenuItemSupportedRenderers *createMenuRenderer(YTICommand *command, NSString *text, NSString *identifier, YTIcon iconType) {
-    YTIIcon *icon = [%c(YTIIcon) new];
-    icon.iconType = iconType;
     YTIMenuNavigationItemRenderer *navigationItemRenderer = [%c(YTIMenuNavigationItemRenderer) new];
     if ([navigationItemRenderer respondsToSelector:@selector(setMenuItemIdentifier:)])
         navigationItemRenderer.menuItemIdentifier = identifier;
     navigationItemRenderer.navigationEndpoint = command;
-    navigationItemRenderer.icon = icon;
-    navigationItemRenderer.text = [%c(YTIFormattedString) formattedStringWithString:text];
+    navigationItemRenderer.icon = ytlIcon(iconType);
+    navigationItemRenderer.text = ytlFormatted(text);
     YTIMenuItemSupportedRenderers *menuItemRenderers = [%c(YTIMenuItemSupportedRenderers) new];
     menuItemRenderers.menuNavigationItemRenderer = navigationItemRenderer;
     return menuItemRenderers;
@@ -197,6 +281,56 @@ static void overrideMenuItem(NSMutableArray <YTIMenuItemSupportedRenderers *> *r
 
 #pragma mark - Make tapping on a video card playing the video
 
+// v16/v17 send a modern element command that the watch page does not open.
+// A plain watch endpoint, sent the same way as the long-press Play item, does.
+%hook YTELMDispatcher
+
+- (void)handleCommand:(YTICommand *)command sender:(id)sender completionBlock:(id)completionBlock {
+    if (isYouTube19OrNewer || !ytlCanSendAccountScopedCommand()) {
+        %orig;
+        return;
+    }
+    if (![command isKindOfClass:%c(YTICommand)] || [command serializedSize] == 0) {
+        %orig;
+        return;
+    }
+    ASDisplayNode *node = [sender respondsToSelector:@selector(node)] ? [sender node] : nil;
+    UIView *view = (node && !node.isLayerBacked) ? node.view : nil;
+    id firstResponder = self.parentResponder;
+    if (!firstResponder && InjectYTResponderRoot)
+        firstResponder = InjectYTResponderRoot();
+    if (!firstResponder) {
+        %orig;
+        return;
+    }
+    NSString *accessibilityIdentifier = [sender respondsToSelector:@selector(node)] ? [[sender node] accessibilityIdentifier] : nil;
+    YTICommand *playCommand = ytlCleanWatchCommand(command, 0);
+    // Signed-in video taps carry no watch endpoint. The Play item reads the id from the cell.
+    BOOL gridVideo = ytlNodeIsKind(node, %c(YTGridVideoNode)) || ytlViewIsKind(view, %c(YTGridVideoNode));
+    BOOL videoCard = [accessibilityIdentifier isEqualToString:@"eml.vwc"] || gridVideo;
+    if (!playCommand && videoCard && !ytlIsAuxiliaryTap(sender, accessibilityIdentifier)) {
+        YTIElementRenderer *elementEntry = ytlElementEntry(firstResponder);
+        if (elementEntry)
+            playCommand = createRelevantCommandFromElementRenderer(elementEntry, (_ASDisplayView *)view, firstResponder);
+    }
+    if (playCommand) {
+        // Same send as the long-press Play item. The account-scoped event does not open the player.
+        id entry = sender;
+        if ([firstResponder respondsToSelector:@selector(elementEntry)]) {
+            id elementEntry = [firstResponder elementEntry];
+            if (elementEntry)
+                entry = elementEntry;
+        }
+        YTCommandResponderEvent *event = [%c(YTCommandResponderEvent) eventWithCommand:playCommand fromView:view displayTitle:nil entry:entry externalClick:NO firstResponder:firstResponder];
+        [event send];
+        return;
+    }
+    YTAccountScopedCommandResponderEvent *event = [%c(YTAccountScopedCommandResponderEvent) eventForActiveIdentityInGlobalScopeWithCommand:command fromView:view displayTitle:nil entry:sender externalClick:NO externallyInitialized:NO firstResponder:firstResponder completionBlock:completionBlock];
+    [self sendEventOnMainQueue:event];
+}
+
+%end
+
 static BOOL shouldNotHandleTap(ELMNodeController *nodeController) {
     NSString *identifier = nodeController.node.accessibilityIdentifier;
     if ([identifier isEqualToString:@"eml.overflow_button"]
@@ -208,10 +342,11 @@ static BOOL shouldNotHandleTap(ELMNodeController *nodeController) {
     return NO;
 }
 
+// v16 has no account-scoped event API; keep the description scrape there.
 %hook ELMTouchCommandPropertiesHandler
 
 - (void)handleTap {
-    if (isYouTube18OrNewer) {
+    if (ytlCanSendAccountScopedCommand()) {
         %orig;
         return;
     }
@@ -272,5 +407,8 @@ static BOOL shouldNotHandleTap(ELMNodeController *nodeController) {
 
 %ctor {
     if (!shouldEnableTweak) return;
+    NSString *framework = [NSString stringWithFormat:@"%@/Frameworks/Module_Framework.framework/Module_Framework", NSBundle.mainBundle.bundlePath];
+    MSImageRef image = MSGetImageByName(framework.UTF8String);
+    InjectYTResponderRoot = image ? (id (*)(void))MSFindSymbol(image, "_InjectYTResponderRoot") : NULL;
     %init;
 }

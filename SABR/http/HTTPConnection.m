@@ -7,7 +7,6 @@
 #import "DDNumber.h"
 #import "DDRange.h"
 #import "DDData.h"
-#import "HTTPAsyncFileResponse.h"
 
 // Define chunk size used to read in data for responses
 // This is how much data will be read from disk into RAM at a time
@@ -1430,12 +1429,6 @@ static NSMutableArray *recentNonces;
 	if (filePath && [[NSFileManager defaultManager] fileExistsAtPath:filePath isDirectory:&isDir] && !isDir)
 	{
 		return [[[TRHTTPFileResponse alloc] initWithFilePath:filePath] autorelease];
-	
-		// Use me instead for asynchronous file IO
-		
-	//	return [[[HTTPAsyncFileResponse alloc] initWithFilePath:filePath
-	//											  forConnection:self
-	//											   runLoopModes:[asyncSocket runLoopModes]] autorelease];
 	}
 	
 	return nil;

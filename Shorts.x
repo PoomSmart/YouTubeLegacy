@@ -139,9 +139,9 @@ static void setOverlayRenderer(YTReelContentView *self, YTIReelPlayerOverlayRend
         title = [accessibilityLabel substringWithRange:titleRange];
         title = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     }
-    renderer.channelTitleText = [%c(YTIFormattedString) formattedStringWithString:channel];
-    renderer.reelTitleText = [%c(YTIFormattedString) formattedStringWithString:title];
-    renderer.timestampText = [%c(YTIFormattedString) formattedStringWithString:timestamp];
+    renderer.channelTitleText = ytlFormatted(channel);
+    renderer.reelTitleText = ytlFormatted(title);
+    renderer.timestampText = ytlFormatted(timestamp);
     renderer.channelNavigationEndpoint.browseEndpoint.canonicalBaseURL = [NSString stringWithFormat:@"/%@", channel];
     %orig;
 }

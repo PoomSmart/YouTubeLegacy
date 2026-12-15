@@ -5,7 +5,6 @@
 #import "TRSabrHTTPResponse.h"
 #import "HTTPMessage.h"
 #import "HTTPResponse.h"
-#import "DDNumber.h"
 #import <HBLog.h>
 
 @interface YTLHLSDataResponse : TRHTTPDataResponse

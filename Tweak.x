@@ -6,8 +6,22 @@
 #import <YouTubeHeader/ELMView.h>
 #import <YouTubeHeader/ELMNodeController.h>
 #import <YouTubeHeader/YTAlertView.h>
+#import <YouTubeHeader/YTIFormattedString.h>
+#import <YouTubeHeader/YTIIcon.h>
 #import <YouTubeHeader/YTIOpenElementsScreenCommand.h>
 #import <YouTubeHeader/YTPageStyleController.h>
+
+YTIIcon *ytlIcon(YTIcon type) {
+    YTIIcon *icon = [[%c(YTIIcon) alloc] init];
+    icon.iconType = type;
+    return icon;
+}
+
+YTIFormattedString *ytlFormatted(NSString *text) {
+    if (text.length == 0)
+        return nil;
+    return [%c(YTIFormattedString) formattedStringWithString:text];
+}
 
 NSString *realAppVersion;
 BOOL shouldEnableTweak = YES;

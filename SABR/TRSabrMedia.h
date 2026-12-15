@@ -38,21 +38,10 @@ typedef NS_ENUM(NSInteger, TRSabrMediaType) {
 @property (nonatomic, assign) uint8_t samplingFrequencyIndex;
 @property (nonatomic, assign) uint8_t channelConfig;
 @property (nonatomic, assign) uint8_t audioObjectType;
-// @property (nonatomic, assign) int lengthScaleMinusOne;
-
-
-/// buffer info
-@property (nonatomic, assign) double earliestTimestampBuffered;
-@property (nonatomic, assign) uint32_t earliestSegmentIndexBuffered;
-@property (nonatomic, assign) double latestTimestampBuffered;
-@property (nonatomic, assign) uint32_t latestSegmentIndexBuffered;
-
-@property (nonatomic, assign) uint32_t lastRequestedSegment;
 
 -(void)parseMP4Header:(NSData*)header;
 -(void)addNewFMP4FragmentWithID:(int)fragmentId data:(NSData*)data;
 -(NSString*)generateHLSManifest;
 -(NSData*)convertFMP4ToMPEGTSWithIndex:(int)index;
--(void)updateBufferTime:(uint32_t)currentSegment;
 -(void)registerCallback:(void(^)())callback forLoadedSegment:(int)segment;
 @end
