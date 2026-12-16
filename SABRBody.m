@@ -1,6 +1,5 @@
 #import "SABRBody.h"
 #import "TRAdaptiveFormat.h"
-#import <stdlib.h>
 
 @interface YTLPBField : NSObject
 @property (nonatomic, assign) uint32_t number;
@@ -22,23 +21,6 @@ static void YTLWriteVarint(NSMutableData *data, uint64_t value) {
     [data appendBytes:buf length:n];
 }
 
-static BOOL YTLReadVarint(const uint8_t **ptr, const uint8_t *end, uint64_t *out) {
-    uint64_t result = 0;
-    int shift = 0;
-    while (*ptr < end) {
-        uint8_t byte = *(*ptr)++;
-        result |= (uint64_t)(byte & 0x7f) << shift;
-        if ((byte & 0x80) == 0) {
-            *out = result;
-            return YES;
-        }
-        shift += 7;
-        if (shift > 63)
-            return NO;
-    }
-    return NO;
-}
-
 NSData *YTLBase64URLDecode(NSString *string) {
     if (![string isKindOfClass:[NSString class]] || !string.length)
         return nil;
@@ -46,47 +28,6 @@ NSData *YTLBase64URLDecode(NSString *string) {
     while (base64.length % 4)
         base64 = [base64 stringByAppendingString:@"="];
     return [[NSData alloc] initWithBase64EncodedString:base64 options:NSDataBase64DecodingIgnoreUnknownCharacters];
-}
-
-static NSArray<YTLPBField *> *YTLParseProtobuf(NSData *data) {
-    NSMutableArray<YTLPBField *> *fields = [NSMutableArray array];
-    const uint8_t *ptr = data.bytes;
-    const uint8_t *end = ptr + data.length;
-    while (ptr < end) {
-        uint64_t key = 0;
-        if (!YTLReadVarint(&ptr, end, &key))
-            return nil;
-        YTLPBField *field = [[YTLPBField alloc] init];
-        field.number = (uint32_t)(key >> 3);
-        field.wire = (uint32_t)(key & 7);
-        if (field.wire == 0) {
-            const uint8_t *start = ptr;
-            uint64_t value = 0;
-            if (!YTLReadVarint(&ptr, end, &value))
-                return nil;
-            field.payload = [NSData dataWithBytes:start length:(NSUInteger)(ptr - start)];
-        } else if (field.wire == 1) {
-            if (ptr + 8 > end)
-                return nil;
-            field.payload = [NSData dataWithBytes:ptr length:8];
-            ptr += 8;
-        } else if (field.wire == 2) {
-            uint64_t length = 0;
-            if (!YTLReadVarint(&ptr, end, &length) || ptr + length > end)
-                return nil;
-            field.payload = [NSData dataWithBytes:ptr length:(NSUInteger)length];
-            ptr += length;
-        } else if (field.wire == 5) {
-            if (ptr + 4 > end)
-                return nil;
-            field.payload = [NSData dataWithBytes:ptr length:4];
-            ptr += 4;
-        } else {
-            return nil;
-        }
-        [fields addObject:field];
-    }
-    return fields;
 }
 
 static NSData *YTLEncodeProtobuf(NSArray<YTLPBField *> *fields) {
@@ -149,45 +90,6 @@ NSData *YTLSabrClientInfo(int clientNameId, NSString *clientVersion) {
     version.wire = 2;
     version.payload = YTLEncodeStringFieldPayload(clientVersion);
     return YTLEncodeProtobuf(@[ name, version ]);
-}
-
-NSData *YTLProtobufBytesField(NSData *message, uint32_t number) {
-    if (!message.length)
-        return nil;
-    NSArray<YTLPBField *> *fields = YTLParseProtobuf(message);
-    for (YTLPBField *field in fields) {
-        if (field.number == number && field.wire == 2)
-            return field.payload;
-    }
-    return nil;
-}
-
-NSString *YTLProtobufStringField(NSData *message, uint32_t number) {
-    NSData *payload = YTLProtobufBytesField(message, number);
-    if (!payload.length)
-        return nil;
-    return [[NSString alloc] initWithData:payload encoding:NSUTF8StringEncoding];
-}
-
-uint64_t YTLProtobufVarintField(NSData *message, uint32_t number, BOOL *found) {
-    if (found)
-        *found = NO;
-    if (!message.length)
-        return 0;
-    NSArray<YTLPBField *> *fields = YTLParseProtobuf(message);
-    for (YTLPBField *field in fields) {
-        if (field.number == number && field.wire == 0) {
-            const uint8_t *ptr = field.payload.bytes;
-            const uint8_t *end = ptr + field.payload.length;
-            uint64_t value = 0;
-            if (YTLReadVarint(&ptr, end, &value)) {
-                if (found)
-                    *found = YES;
-                return value;
-            }
-        }
-    }
-    return 0;
 }
 
 static NSData *YTLEncodeFormatId(int itag, uint64_t lastModified, NSString *xtags) {

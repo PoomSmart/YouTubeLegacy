@@ -6,6 +6,7 @@
 #import <YouTubeHeader/YTAccountScopedInnerTubeContextFactory.h>
 #import <YouTubeHeader/YTIClientInfo.h>
 #import <YouTubeHeader/YTICompactVideoRenderer.h>
+#import <YouTubeHeader/YTIIcon.h>
 #import <YouTubeHeader/YTIPivotBarIconOnlyItemRenderer.h>
 #import <YouTubeHeader/YTIPivotBarItemRenderer.h>
 #import <YouTubeHeader/YTPivotBarItemView.h>
@@ -186,6 +187,7 @@ static void setYouTabIcon(YTPivotBarItemView *self, YTIPivotBarItemRenderer *ren
 }
 
 %end
+
 
 %hook YTELMResourceLoader
 

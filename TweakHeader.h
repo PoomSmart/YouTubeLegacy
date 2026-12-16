@@ -31,4 +31,5 @@ extern BOOL hasElementShortsOverlayButtonsSupport;
 extern BOOL isYouTube20OrNewer;
 
 void YTLRebuildOpenElementsControllerIfNeeded(id controller);
+void YTLInitElementLayout(void *symbol);
 NSBundle *TweakBundle(void);

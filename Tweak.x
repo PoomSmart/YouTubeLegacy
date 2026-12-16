@@ -223,6 +223,8 @@ NSBundle *TweakBundle(void) {
         }
         if (ref) {
             ELMMakeElementFunc = (id (*)(id, id))MSFindSymbol(ref, "_ELMMakeElement");
+            if (ELMMakeElementFunc && !isYouTube18OrNewer)
+                YTLInitElementLayout((void *)ELMMakeElementFunc);
             YTPlaylistPageRefreshSupported = MSFindSymbol(ref, "_YTPlaylistPageRefreshSupported");
             if (YTPlaylistPageRefreshSupported) {
                 %init(PlaylistPageRefresh);

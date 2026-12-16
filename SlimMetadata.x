@@ -1,13 +1,13 @@
 #import "TweakHeader.h"
+#import "YTLProtobuf.h"
 #import <HBLog.h>
-#import <YouTubeHeader/GPBUnknownFieldSet.h>
 #import <YouTubeHeader/YTIAddToPlaylistEndpoint.h>
 #import <YouTubeHeader/YTIButtonRenderer.h>
-#import <YouTubeHeader/YTIShareVideoEndpoint.h>
 #import <YouTubeHeader/YTICommand.h>
 #import <YouTubeHeader/YTIElementRenderer.h>
 #import <YouTubeHeader/YTILikeEndpoint.h>
 #import <YouTubeHeader/YTIRenderer.h>
+#import <YouTubeHeader/YTIShareVideoEndpoint.h>
 #import <YouTubeHeader/YTISlimMetadataButtonRenderer.h>
 #import <YouTubeHeader/YTISlimMetadataButtonSupportedRenderers.h>
 #import <YouTubeHeader/YTISlimMetadataToggleButtonRenderer.h>
@@ -38,21 +38,6 @@ static const int32_t YTLViewsPath[] = {6, 1019, 17, 1017, 3, 1};
 static const int32_t YTLDatePath[] = {6, 1019, 17, 1017, 4, 1};
 static const int32_t YTLButtonStatePath[] = {1, YTLToggleContainerField, 1, YTLButtonViewModelField};
 
-static GPBUnknownFieldSet *ytlFields(NSData *data) {
-    GPBUnknownFieldSet *set = [[%c(GPBUnknownFieldSet) alloc] init];
-    if (data.length == 0 || ![set respondsToSelector:@selector(mergeFromData:)])
-        return set;
-    @try {
-        [set mergeFromData:data];
-    } @catch (NSException *exception) {
-    }
-    return set;
-}
-
-static NSData *ytlBytes(GPBUnknownFieldSet *set, int32_t fieldNumber) {
-    return [[set getField:fieldNumber].lengthDelimitedList firstObject];
-}
-
 static BOOL ytlIsText(NSData *data) {
     if (data.length == 0 || data.length > 400)
         return NO;
@@ -63,13 +48,13 @@ static BOOL ytlIsText(NSData *data) {
 }
 
 static NSArray<NSData *> *ytlRepeated(NSData *data, int32_t fieldNumber) {
-    return [ytlFields(data) getField:fieldNumber].lengthDelimitedList ?: @[];
+    return [YTLProtobufFields(data) getField:fieldNumber].lengthDelimitedList ?: @[];
 }
 
 static NSData *ytlPath(NSData *data, const int32_t *path, size_t count) {
     NSData *current = data;
     for (size_t i = 0; i < count; i++) {
-        current = ytlBytes(ytlFields(current), path[i]);
+        current = YTLProtobufBytes(YTLProtobufFields(current), path[i]);
         if (!current)
             return nil;
     }
@@ -89,8 +74,8 @@ static NSString *ytlStringAtPath(NSData *data, const int32_t *path, size_t count
 static NSData *ytlFindField(NSData *data, int32_t fieldNumber, int depth) {
     if (depth > 14 || data.length == 0 || ytlIsText(data))
         return nil;
-    GPBUnknownFieldSet *set = ytlFields(data);
-    NSData *direct = ytlBytes(set, fieldNumber);
+    GPBUnknownFieldSet *set = YTLProtobufFields(data);
+    NSData *direct = YTLProtobufBytes(set, fieldNumber);
     if (direct)
         return direct;
     for (GPBUnknownField *field in set.sortedFields) {
@@ -140,8 +125,8 @@ static YTICommand *ytlSyntheticLikeCommand(NSString *videoId, YTLikeStatus statu
 }
 
 static YTICommand *ytlCommandFromButton(NSData *buttonViewModel) {
-    NSData *onTap = ytlBytes(ytlFields(buttonViewModel), 4);
-    NSData *endpointData = ytlBytes(ytlFields(ytlFindField(onTap, YTLInnertubeCommandField, 0)), YTLLikeEndpointField);
+    NSData *onTap = YTLProtobufBytes(YTLProtobufFields(buttonViewModel), 4);
+    NSData *endpointData = YTLProtobufBytes(YTLProtobufFields(ytlFindField(onTap, YTLInnertubeCommandField, 0)), YTLLikeEndpointField);
     return ytlCommandWithEndpoint(endpointData);
 }
 
@@ -153,8 +138,8 @@ static YTICommand *ytlLikeCommand(NSData *likeViewModel, BOOL toggled) {
 static void ytlCollectIdentified(NSData *data, NSString *identifier, NSMutableArray<NSData *> *found, int depth) {
     if (depth > 12 || data.length == 0 || ytlIsText(data) || found.count >= 2)
         return;
-    GPBUnknownFieldSet *set = ytlFields(data);
-    if ([ytlString(ytlBytes(set, 17)) isEqualToString:identifier]) {
+    GPBUnknownFieldSet *set = YTLProtobufFields(data);
+    if ([ytlString(YTLProtobufBytes(set, 17)) isEqualToString:identifier]) {
         [found addObject:data];
         return;
     }
@@ -234,9 +219,9 @@ static YTISlimMetadataButtonSupportedRenderers *ytlLikeSlotFromStates(NSArray<NS
 }
 
 static NSString *ytlButtonTitle(NSData *buttonViewModel, NSString *fallbackTitle) {
-    NSString *title = ytlString(ytlBytes(ytlFields(buttonViewModel), 3));
+    NSString *title = ytlString(YTLProtobufBytes(YTLProtobufFields(buttonViewModel), 3));
     if (title.length == 0)
-        title = ytlString(ytlBytes(ytlFields(buttonViewModel), 5));
+        title = ytlString(YTLProtobufBytes(YTLProtobufFields(buttonViewModel), 5));
     if (title.length == 0)
         title = fallbackTitle;
     return title;
@@ -286,7 +271,7 @@ static YTISlimMetadataButtonSupportedRenderers *ytlCommandSlot(YTICommand *comma
 }
 
 static YTISlimMetadataButtonSupportedRenderers *ytlOfflineSlot(NSData *downloadViewModel) {
-    NSString *title = ytlString(ytlBytes(ytlFields(downloadViewModel), 6));
+    NSString *title = ytlString(YTLProtobufBytes(YTLProtobufFields(downloadViewModel), 6));
     if (title.length == 0)
         title = ytlMainString(@"offline.add") ?: @"Download";
 
@@ -314,7 +299,7 @@ static YTISlimVideoScrollableActionBarRenderer *ytlActionBar(NSData *youtubeMode
     BOOL addedLike = NO;
     BOOL addedDislike = NO;
     for (NSData *button in buttons) {
-        NSData *body = ytlBytes(ytlFields(button), 10);
+        NSData *body = YTLProtobufBytes(YTLProtobufFields(button), 10);
         NSMutableArray<NSData *> *likeStates = [NSMutableArray array];
         NSMutableArray<NSData *> *dislikeStates = [NSMutableArray array];
         if (!addedLike)
@@ -339,10 +324,10 @@ static YTISlimVideoScrollableActionBarRenderer *ytlActionBar(NSData *youtubeMode
             continue;
         }
         YTISlimMetadataButtonSupportedRenderers *slot = nil;
-        NSData *segmented = ytlBytes(ytlFields(body), YTLSegmentedLikeField);
+        NSData *segmented = YTLProtobufBytes(YTLProtobufFields(body), YTLSegmentedLikeField);
         if (segmented) {
-            NSData *like = ytlBytes(ytlFields(ytlBytes(ytlFields(segmented), 1)), YTLLikeViewModelField);
-            NSData *dislike = ytlBytes(ytlFields(ytlBytes(ytlFields(segmented), 2)), YTLDislikeViewModelField);
+            NSData *like = YTLProtobufBytes(YTLProtobufFields(YTLProtobufBytes(YTLProtobufFields(segmented), 1)), YTLLikeViewModelField);
+            NSData *dislike = YTLProtobufBytes(YTLProtobufFields(YTLProtobufBytes(YTLProtobufFields(segmented), 2)), YTLDislikeViewModelField);
             if (!addedLike) {
                 YTISlimMetadataButtonSupportedRenderers *likeSlot = ytlLikeSlot(like, NO, videoId);
                 if (likeSlot) {
@@ -359,12 +344,12 @@ static YTISlimVideoScrollableActionBarRenderer *ytlActionBar(NSData *youtubeMode
             }
             continue;
         }
-        NSData *download = ytlBytes(ytlFields(body), YTLDownloadViewModelField);
+        NSData *download = YTLProtobufBytes(YTLProtobufFields(body), YTLDownloadViewModelField);
         if (download) {
             slot = ytlOfflineSlot(download);
         } else {
-            NSData *plain = ytlBytes(ytlFields(body), YTLButtonViewModelField);
-            NSString *identifier = ytlString(ytlBytes(ytlFields(plain), 17));
+            NSData *plain = YTLProtobufBytes(YTLProtobufFields(body), YTLButtonViewModelField);
+            NSString *identifier = ytlString(YTLProtobufBytes(YTLProtobufFields(plain), 17));
             NSString *saveTitle = ytlMainString(@"offline.watch.save_to_playlist_button") ?: @"Save";
             if ([identifier isEqualToString:@"id.video.share.button"]) {
                 NSString *shareTitle = ytlButtonTitle(plain, ytlMainString(@"offline.watch.share_button") ?: @"Share");
@@ -372,7 +357,7 @@ static YTISlimVideoScrollableActionBarRenderer *ytlActionBar(NSData *youtubeMode
             } else if ([identifier isEqualToString:@"id.video.add_to.button"]) {
                 slot = ytlCommandSlot(ytlSaveCommand(videoId), ytlButtonTitle(plain, saveTitle), YT_BOOKMARK_BORDER);
             } else {
-                NSData *addTo = ytlBytes(ytlFields(body), YTLAddToViewModelField);
+                NSData *addTo = YTLProtobufBytes(YTLProtobufFields(body), YTLAddToViewModelField);
                 NSData *addButton = ytlPath(addTo, YTLButtonStatePath, 4);
                 if (addButton)
                     slot = ytlCommandSlot(ytlSaveCommand(videoId), ytlButtonTitle(addButton, saveTitle), YT_BOOKMARK_BORDER);
